@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yevon POS — Login</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&family=Noto+Sans+Sinhala:wght@400;600;700&display=swap" rel="stylesheet">
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+:root {
+  --bg:     #07090f;
+  --s1:     #0d1117;
+  --s2:     #161b27;
+  --s3:     #1e2535;
+  --border: #2a3349;
+  --teal:   #00d4aa;
+  --gold:   #f0b429;
+  --blue:   #4f8ef7;
+  --red:    #ff4d6d;
+  --text:   #eef2ff;
+  --text2:  #8899bb;
+  --text3:  #5a6b8a;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Outfit','Noto Sans Sinhala',sans-serif;}
+
+/* ── Background grid ── */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size:40px 40px;
+  opacity:0.25;
+  pointer-events:none;
+}
+
+/* ── Glow orb ── */
+body::after{
+  content:'';
+  position:fixed;
+  top:-200px;left:50%;transform:translateX(-50%);
+  width:600px;height:600px;
+  background:radial-gradient(circle, rgba(0,212,170,0.08) 0%, transparent 70%);
+  pointer-events:none;
+}
+
+/* ── Center layout ── */
+.page{
+  min-height:100vh;
+  display:flex;align-items:center;justify-content:center;
+  padding:24px;position:relative;z-index:1;
+}
+
+/* ── Card ── */
+.card{
+  width:100%;max-width:400px;
+  background:var(--s1);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:40px;
+  box-shadow:0 32px 64px rgba(0,0,0,0.6);
+}
+
+/* ── Logo area ── */
+.logo{text-align:center;margin-bottom:36px;}
+.logo-icon{
+  width:64px;height:64px;
+  background:linear-gradient(135deg,var(--teal),var(--blue));
+  border-radius:16px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:28px;margin-bottom:16px;
+  box-shadow:0 8px 24px rgba(0,212,170,0.25);
+}
+.logo h1{font-size:24px;font-weight:800;letter-spacing:-0.5px;}
+.logo h1 span{color:var(--teal);}
+.logo p{font-size:13px;color:var(--text2);margin-top:4px;}
+
+/* ── Form ── */
+.field{margin-bottom:18px;}
+.field label{
+  display:block;font-size:12px;font-weight:600;
+  color:var(--text2);margin-bottom:8px;letter-spacing:0.5px;text-transform:uppercase;
+}
+.field input{
+  width:100%;
+  background:var(--s3);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:13px 16px;
+  font-size:14px;font-family:inherit;color:var(--text);
+  outline:none;transition:border-color 0.15s, box-shadow 0.15s;
+}
+.field input:focus{
+  border-color:var(--teal);
+  box-shadow:0 0 0 3px rgba(0,212,170,0.12);
+}
+.field input::placeholder{color:var(--text3);}
+
+/* ── Login button ── */
+.btn-login{
+  width:100%;
+  padding:14px;
+  background:var(--teal);
+  color:#000;
+  font-size:15px;font-weight:800;font-family:inherit;
+  border:none;border-radius:10px;cursor:pointer;
+  transition:opacity 0.15s, transform 0.1s;
+  margin-top:8px;
+}
+.btn-login:hover{opacity:0.9;}
+.btn-login:active{transform:scale(0.99);}
+.btn-login:disabled{opacity:0.5;cursor:not-allowed;}
+
+/* ── Error ── */
+.err-box{
+  display:none;
+  background:rgba(255,77,109,0.1);
+  border:1px solid rgba(255,77,109,0.3);
+  color:var(--red);
+  border-radius:8px;padding:12px 14px;
+  font-size:13px;margin-bottom:16px;
+}
+.err-box.show{display:block;}
+
+/* ── Loader spinner ── */
+.spinner{
+  display:inline-block;
+  width:16px;height:16px;
+  border:2px solid rgba(0,0,0,0.3);
+  border-top-color:#000;
+  border-radius:50%;
+  animation:spin 0.6s linear infinite;
+  vertical-align:middle;margin-right:6px;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── Footer ── */
+.footer{
+  text-align:center;margin-top:28px;
+  font-size:11px;color:var(--text3);
+}
+.footer span{color:var(--text2);}
+
+/* ── QZ Tray note ── */
+.qz-note{
+  display:flex;align-items:center;gap:10px;
+  background:var(--s2);border:1px solid var(--border);
+  border-radius:8px;padding:12px 14px;margin-top:20px;
+}
+.qz-note .dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--text3);flex-shrink:0;
+}
+.qz-note.ok .dot{background:var(--teal);}
+.qz-note p{font-size:11px;color:var(--text2);line-height:1.5;}
+.qz-note a{color:var(--teal);text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="card">
+
+    <div class="logo">
+      <div class="logo-icon">🧾</div>
+      <h1>YEVON <span>POS</span></h1>
+      <p>Cloud Edition — Shop Login</p>
+    </div>
+
+    <div class="err-box" id="errBox"></div>
+
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="emailInput" placeholder="shop@example.com" autocomplete="email">
+    </div>
+
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="pwdInput" placeholder="••••••••" autocomplete="current-password">
+    </div>
+
+    <button class="btn-login" id="loginBtn" onclick="doLogin()">
+      🔐 Enter POS
+    </button>
+
+    <div class="qz-note" id="qzNote">
+      <div class="dot"></div>
+      <p>
+        Thermal print සඳහා <strong>QZ Tray</strong> install කරන්න ඕන.<br>
+        <a href="https://qz.io/download/" target="_blank">qz.io/download</a>
+        — Install කරලා start කරන්න.
+      </p>
+    </div>
+
+    <div class="footer">
+      Powered by <span>Yevon POS</span> · Cloud Edition
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Firebase init ──
+const firebaseConfig = {
+  apiKey:            "AIzaSyAdwKICTWLf83F-yCqj5vjaj-FdcoEagpQ",
+  authDomain:        "yevon-web-pos.firebaseapp.com",
+  projectId:         "yevon-web-pos",
+  storageBucket:     "yevon-web-pos.firebasestorage.app",
+  messagingSenderId: "912314717887",
+  appId:             "1:912314717887:web:57ab0c9140c4014f9f980a"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+
+// ── Already logged in? ──
+auth.onAuthStateChanged(async user => {
+  if (user) {
+    await _loadShopAndRedirect(user);
+  }
+});
+
+// ── Enter key support ──
+document.getElementById('pwdInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+document.getElementById('emailInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('pwdInput').focus();
+});
+
+// ── Login ──
+async function doLogin() {
+  const email = document.getElementById('emailInput').value.trim();
+  const pwd   = document.getElementById('pwdInput').value;
+  const btn   = document.getElementById('loginBtn');
+  const err   = document.getElementById('errBox');
+
+  err.classList.remove('show');
+  if (!email || !pwd) { showErr('Email සහ Password දෙකම enter කරන්න!'); return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Logging in...';
+
+  try {
+    const cred = await auth.signInWithEmailAndPassword(email, pwd);
+    await _loadShopAndRedirect(cred.user);
+  } catch (e) {
+    btn.disabled = false;
+    btn.innerHTML = '🔐 Enter POS';
+    const msg = {
+      'auth/user-not-found':     '❌ Account නෑ. Email check කරන්න.',
+      'auth/wrong-password':     '❌ Password වැරදියි.',
+      'auth/invalid-credential': '❌ Email හෝ Password වැරදියි.',
+      'auth/too-many-requests':  '⚠️ ගොඩාක් attempts. ටිකක් wait කරන්න.',
+      'auth/network-request-failed': '⚠️ Internet connection check කරන්න.',
+    };
+    showErr(msg[e.code] || '❌ ' + e.message);
+  }
+}
+
+async function _loadShopAndRedirect(user) {
+  try {
+    const snap = await db.collection('users').doc(user.uid).get();
+    if (!snap.exists) {
+      await auth.signOut();
+      showErr('❌ Shop account not found. Chamara ව contact කරන්න.');
+      return;
+    }
+    const data = snap.data();
+    // Store in sessionStorage for web-adapter.js
+    sessionStorage.setItem('yevon_shop_id',   data.shopId   || '');
+    sessionStorage.setItem('yevon_shop_name', data.shopName || '');
+    sessionStorage.setItem('yevon_uid',       user.uid);
+    sessionStorage.setItem('yevon_email',     user.email);
+    sessionStorage.setItem('yevon_role',      data.role || 'cashier');
+
+    // Redirect to POS
+    location.replace('pos.html');
+  } catch (e) {
+    await auth.signOut();
+    showErr('❌ Shop data load error: ' + e.message);
+  }
+}
+
+function showErr(msg) {
+  const el = document.getElementById('errBox');
+  el.textContent = msg;
+  el.classList.add('show');
+  document.getElementById('loginBtn').disabled = false;
+  document.getElementById('loginBtn').innerHTML = '🔐 Enter POS';
+}
+
+// ── QZ Tray status check ──
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    if (typeof qz !== 'undefined') {
+      const note = document.getElementById('qzNote');
+      note.classList.add('ok');
+      note.querySelector('p').innerHTML = '✅ QZ Tray detected — Thermal print ready!';
+    }
+  }, 1500);
+});
+</script>
+
+<!-- QZ Tray (optional — for thermal print status check on login page) -->
+<script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.4/qz-tray.js" onerror="console.info('[QZ] CDN load failed — local install needed')"></script>
+</body>
+</html>
