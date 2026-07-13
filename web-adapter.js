@@ -258,9 +258,63 @@
     _initDb();
   }
 
-  // ── 9. Show shop name in POS header (after DOMContentLoaded) ──
+  // ── 9. QZ Tray printer setup override for web mode ──
   document.addEventListener('DOMContentLoaded', () => {
-    // Try inserting shop name badge into nav header
+    // Override loadWinPrinters + loadKitchenWinPrinters for web/QZ Tray
+    window._qzOverridePrinters = async function(selId, statusId, saveKey) {
+      const statusEl = document.getElementById(statusId);
+      const sel      = document.getElementById(selId);
+      if (statusEl) statusEl.textContent = '⏳ QZ Tray connecting...';
+
+      const ok = await _qzConnect();
+      if (!ok) {
+        if (statusEl) statusEl.innerHTML =
+          '❌ QZ Tray running නෑ — <a href="https://qz.io/download/" target="_blank" style="color:#00d4aa">Download</a>';
+        return;
+      }
+
+      try {
+        const printers = await qz.printers.find();
+        const list = (Array.isArray(printers) ? printers : [printers]).filter(Boolean);
+
+        if (!list.length) {
+          if (statusEl) statusEl.textContent = '❌ Printers found නෑ';
+          return;
+        }
+
+        // Populate dropdown
+        if (sel) {
+          const saved = (_dbGet(saveKey) || '').trim();
+          sel.innerHTML = list.map(name =>
+            `<option value="${name}" ${name === saved ? 'selected' : ''}>${name}</option>`
+          ).join('');
+
+          // Auto-save first if nothing saved
+          if (!saved && list[0]) {
+            localStorage.setItem(_k(saveKey), list[0]);
+            sel.value = list[0];
+          }
+        }
+
+        const picked = (sel && sel.value) || list[0];
+        if (saveKey && picked) localStorage.setItem(_k(saveKey), picked);
+        if (statusEl) statusEl.textContent = '✅ ' + picked + ' — QZ Tray Ready';
+      } catch (e) {
+        if (statusEl) statusEl.textContent = '❌ ' + e.message;
+      }
+    };
+
+    // Patch loadWinPrinters and loadKitchenWinPrinters after POS script runs
+    setTimeout(() => {
+      if (window._isWebPOS) {
+        window.loadWinPrinters = () =>
+          window._qzOverridePrinters('winPrinterSel', 'winPrinterStatus', 'yevon_win_printer');
+        window.loadKitchenWinPrinters = () =>
+          window._qzOverridePrinters('kitchenPrinterSel', 'kitchenPrinterStatus', 'yevon_kitchen_printer');
+      }
+    }, 2000);
+
+    // Show shop name in header
     setTimeout(() => {
       const nav = document.querySelector('.nav-header, .sidebar-header, #sidebarHeader');
       if (nav && shopName) {
@@ -270,19 +324,6 @@
         nav.appendChild(badge);
       }
     }, 500);
-
-    // Logout button — top right or settings
-    const logoutBtn = document.getElementById('webLogoutBtn');
-    if (logoutBtn) {
-      logoutBtn.addEventListener('click', () => {
-        if (confirm('Logout කරන්නද?')) {
-          firebase.auth().signOut().then(() => {
-            sessionStorage.clear();
-            location.replace('index.html');
-          });
-        }
-      });
-    }
   });
 
   console.info('[WebAdapter] Ready — Shop:', shopId, '| User:', userUid);
